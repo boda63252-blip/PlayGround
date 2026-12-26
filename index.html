@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0b0c10">
+  <title>DEADBITE — They Bite. You Evolve.</title>
+  <meta name="description" content="DEADBITE is a first-person open-world zombie survival game. Get bitten, absorb the strain, become immune, and take down four bosses.">
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="booting">
+  <canvas id="game-canvas" aria-label="DEADBITE game viewport"></canvas>
+  <div id="screenFx" aria-hidden="true">
+    <div class="fx-vignette"></div>
+    <div class="fx-scan"></div>
+    <div id="fxDamage" class="fx-damage"></div>
+    <div id="fxBite" class="fx-bite"></div>
+    <div id="fxLevel" class="fx-level"></div>
+  </div>
+
+  <!-- ============ HUD ============ -->
+  <div id="hud" class="hidden" aria-hidden="true">
+    <div class="hud-tl">
+      <div id="zoneTag" class="zone-tag">
+        <span class="zone-bar"></span>
+        <div>
+          <div class="zone-name" id="zoneName">HAVEN OUTPOST</div>
+          <div class="zone-sub"><span id="zoneSub">SAFE ZONE</span><i>·</i><span id="zoneDanger">NO INFECTED</span></div>
+        </div>
+      </div>
+      <div class="obj-card panel">
+        <div class="panel-head"><span>OUTBREAK PROTOCOL</span><span id="objCount">0 / 8</span></div>
+        <div id="objectiveList" class="obj-list"></div>
+        <div class="gate-line" id="gateLine"><span>HIVE GATE</span><b id="gateState">LOCKED</b></div>
+      </div>
+      <div id="powerChips" class="power-chips"></div>
+    </div>
+
+    <div class="hud-tc">
+      <canvas id="compass" width="840" height="92"></canvas>
+      <div id="bossHud" class="boss-hud hidden">
+        <div class="boss-top"><span id="bossTitle" class="boss-title">TIDEBOUND EXECUTIONER</span><span id="bossPhase" class="boss-phase">PHASE I</span></div>
+        <div class="boss-name-row"><span id="bossName">THE DROWNED WARDEN</span><span id="bossHpText">880 / 880</span></div>
+        <div class="boss-bar"><i id="bossFill"></i><div class="boss-shine"></div></div>
+        <div id="bossHint" class="boss-hint">LET IT BITE YOU TO STEAL ITS POWER — OR KILL IT TO CLAIM IT</div>
+      </div>
+      <div id="zoneBanner" class="zone-banner"></div>
+    </div>
+
+    <div class="hud-tr">
+      <div class="minimap-wrap panel">
+        <canvas id="minimap" width="360" height="360"></canvas>
+        <div class="minimap-label"><span>TAC-MAP</span><span id="coords">0, 0</span></div>
+      </div>
+      <div class="threat-row"><span class="threat-dot"></span><span>THREAT</span><b id="threatLvl">LOW</b><span class="threat-sep">·</span><span id="clockText">DUSK 18:42</span></div>
+    </div>
+
+    <div id="crosshair" class="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
+    <div id="hitmarker" class="hitmarker"><i></i><i></i><i></i><i></i></div>
+    <div id="damageDir" class="damage-dir"></div>
+
+    <div id="interactPrompt" class="interact-prompt hidden">
+      <kbd>E</kbd>
+      <div><b id="ipTitle">OPEN SUPPLY CACHE</b><small id="ipSub">Unopened</small></div>
+    </div>
+
+    <div id="biteBanner" class="bite-banner"></div>
+    <div id="notifications" class="notifications"></div>
+
+    <div class="hud-bl">
+      <div class="vitals panel">
+        <div class="vital-top">
+          <div class="lvl-badge"><span>LV</span><b id="levelNum">1</b></div>
+          <div class="vital-bars">
+            <div class="vital-row hp"><span>HP</span><div class="bar"><i id="hpFill"></i><em id="hpGhost"></em></div><b id="hpText">100</b></div>
+            <div class="vital-row st"><span>ST</span><div class="bar"><i id="stFill"></i></div><b id="stText">100</b></div>
+          </div>
+        </div>
+        <div class="xp-row"><span>XP</span><div class="bar xp"><i id="xpFill"></i></div><b id="xpText">0 / 145</b></div>
+        <div class="immune-row"><span class="immune-label">STRAIN IMMUNITY</span><div id="immunePips" class="immune-pips"><i></i><i></i><i></i><i></i></div><span id="immuneText">0 / 4</span></div>
+      </div>
+    </div>
+
+    <div class="hud-bc">
+      <div id="strainStrip" class="strain-strip panel"></div>
+      <div class="ability-row">
+        <div id="abilityQ" class="ability-chip locked"><kbd>Q</kbd><div><b>STRAIN BURST</b><small id="abilityQText">Absorb a bite to unlock</small></div><i id="abilityQCd"></i></div>
+        <div class="ability-chip mini"><kbd>F</kbd><div><b>MELEE</b><small>Shove &amp; smash</small></div></div>
+      </div>
+    </div>
+
+    <div class="hud-br">
+      <div class="weapon-panel panel">
+        <div class="w-slot-row"><span id="slotSide" class="w-slot active">1 · SIDEARM</span><span id="slotPrimary" class="w-slot">2 · PRIMARY</span></div>
+        <div class="w-name-row">
+          <div><b id="weaponName">M9 SCAVENGER</b><span id="weaponRarity">COMMON</span></div>
+          <span id="reloadTag" class="reload-tag hidden">RELOADING</span>
+        </div>
+        <div class="ammo-row"><span id="ammoMag">12</span><span class="ammo-sep">/</span><span id="ammoReserve">096</span></div>
+        <div class="weapon-bar"><i id="ammoFill"></i></div>
+        <div class="w-foot"><span id="medkitCount"><kbd>H</kbd> MEDKIT × 2</span><span id="supplyCount">SCRAP 0</span></div>
+      </div>
+    </div>
+
+    <div class="hud-controls-hint">WASD MOVE · SHIFT SPRINT · LMB FIRE · RMB AIM · R RELOAD · E INTERACT · Q STRAIN BURST · F MELEE · TAB FIELD GUIDE · ESC PAUSE</div>
+    <div id="mouseHint" class="mouse-hint hidden">CLICK TO CAPTURE MOUSE</div>
+  </div>
+
+  <!-- ============ TITLE / MENU ============ -->
+  <div id="menu" class="overlay screen">
+    <div class="menu-shade"></div>
+    <div class="menu-topline">
+      <span><i class="live-dot"></i> OUTBREAK DAY 214 · HAVEN OUTPOST</span>
+      <span class="hide-sm">FIELD TERMINAL 07 // SIGNAL STABLE</span>
+    </div>
+    <div class="menu-content">
+      <div class="menu-eyebrow">OPEN-WORLD FIRST-PERSON SURVIVAL</div>
+      <h1 class="logo" aria-label="DEADBITE"><span class="logo-dead">DEAD</span><span class="logo-bite">BITE</span></h1>
+      <div class="tagline">THEY BITE. <em>YOU EVOLVE.</em></div>
+      <p class="menu-desc">The outbreak took the world — it didn't take you. Cross four quarantine districts, rescue the last survivors, and turn every zombie bite into a weapon. You won't turn into one of them. You'll become something stronger.</p>
+      <div class="menu-actions">
+        <button id="btnStart" class="btn-primary" type="button">
+          <span class="btn-glow"></span>
+          <span class="btn-label">START GAME</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="menu-hint"><b>WASD</b> move · <b>MOUSE</b> look &amp; shoot · <b>E</b> interact<br><span>Desktop + touch controls · one sitting · auto-saves nothing, no turns wasted</span></div>
+      </div>
+      <div class="menu-features">
+        <div class="feature">
+          <span class="f-num">01</span>
+          <div><b>GET BITTEN</b><p>Every strain injects its power straight into you. Shambler, Runner, Spitter, Brute — three bites each and you're 100% immune.</p></div>
+        </div>
+        <div class="feature">
+          <span class="f-num">02</span>
+          <div><b>HUNT THE STRONG LOOT</b><p>Crack supply caches across the open world for rare weapons and medkits. Four district bosses guard the best gear.</p></div>
+        </div>
+        <div class="feature">
+          <span class="f-num">03</span>
+          <div><b>BREAK THE OUTBREAK</b><p>Rescue four survivors, topple three district bosses to unseal the Hive, then end the Overmind. Stay human. Become apex.</p></div>
+        </div>
+      </div>
+      <div class="menu-zones">
+        <span><i style="background:#5ad7e8"></i>HARBOR DOCKS</span>
+        <span><i style="background:#8bd46b"></i>PINE RIDGE</span>
+        <span><i style="background:#ff5ad1"></i>NEON DISTRICT</span>
+        <span><i style="background:#ff4d5a"></i>THE HIVE</span>
+        <span class="mz-right">4 DISTRICTS · 4 BOSSES · 4 SURVIVORS · 1 CURE</span>
+      </div>
+    </div>
+    <div class="menu-side hide-md">
+      <div class="side-card">
+        <div class="side-head"><span>LIVE THREAT BOARD</span><i></i></div>
+        <div class="side-row"><span>HARBOR DOCKS</span><b class="c-cyan">SHAMBLERS · SPITTERS</b></div>
+        <div class="side-row"><span>PINE RIDGE</span><b class="c-green">RUNNERS · BRUTE</b></div>
+        <div class="side-row"><span>NEON DISTRICT</span><b class="c-pink">HORDE ACTIVITY HIGH</b></div>
+        <div class="side-row"><span>THE HIVE</span><b class="c-red">SEALED — LEVEL 5</b></div>
+        <div class="side-note"><span>PATIENT 07 STATUS</span><b>IMMUNE CARRIER</b></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ PAUSE ============ -->
+  <div id="pause" class="overlay modal hidden" aria-hidden="true">
+    <div class="modal-card">
+      <div class="eyebrow">FIELD TERMINAL // PAUSED</div>
+      <h2>HOLD THE LINE</h2>
+      <p class="modal-lead">The dead don't wait forever. Check your mutations, then get back out there.</p>
+      <div class="pause-tips">
+        <div><kbd>LMB</kbd><span>Fire weapon</span></div>
+        <div><kbd>RMB</kbd><span>Aim down sights</span></div>
+        <div><kbd>R</kbd><span>Reload</span></div>
+        <div><kbd>E</kbd><span>Interact / loot / rescue</span></div>
+        <div><kbd>Q</kbd><span>Strain Burst (after first bite)</span></div>
+        <div><kbd>F</kbd><span>Melee shove</span></div>
+        <div><kbd>H</kbd><span>Use medkit</span></div>
+        <div><kbd>1 / 2</kbd><span>Switch sidearm / primary</span></div>
+        <div><kbd>TAB</kbd><span>Field guide &amp; mutations</span></div>
+      </div>
+      <div class="modal-actions">
+        <button id="btnResume" class="btn-primary" type="button"><span class="btn-label">RESUME</span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+        <button id="btnGuide" class="btn-ghost" type="button">FIELD GUIDE</button>
+        <button id="btnRestart" class="btn-ghost danger" type="button">RESTART RUN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ FIELD GUIDE ============ -->
+  <div id="guide" class="overlay modal hidden" aria-hidden="true">
+    <div class="modal-card wide">
+      <div class="eyebrow">FIELD TERMINAL // MUTATION LEDGER</div>
+      <h2>THE IMMUNE PROTOCOL</h2>
+      <p class="modal-lead">You carry a rare latent gene: zombie bites don't turn you — they <b>feed</b> you. Each strain absorbs in three bites. At rank III you are fully immune to that strain and its bite heals you instead of hurting you.</p>
+      <div id="guideStrains" class="guide-strains"></div>
+      <div class="guide-bottom">
+        <div class="guide-col">
+          <h3>BOSS ESSENCES</h3>
+          <div id="guideBosses" class="guide-bosses"></div>
+        </div>
+        <div class="guide-col">
+          <h3>RUN CHECKLIST</h3>
+          <ul class="guide-list">
+            <li>Loot the starter cache at Haven before leaving.</li>
+            <li>Clear Harbor + Pine Ridge + Neon and rescue their survivors to unseal the Hive gate.</li>
+            <li>Bosses can be bitten for their power early — or killed to claim it anyway.</li>
+            <li>Medkits heal 55 HP. Resupply at the cyan locker in Haven.</li>
+            <li>Rank III immunity: Shambler, Runner, Spitter, Brute.</li>
+            <li>Defeat The Overmind and rescue Dr. Aris to complete the cure.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="btnGuideClose" class="btn-primary" type="button"><span class="btn-label">CLOSE</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ DEATH ============ -->
+  <div id="deathScreen" class="overlay modal hidden" aria-hidden="true">
+    <div class="modal-card danger-card">
+      <div class="eyebrow red">SIGNAL LOST // YOU WERE OVERRUN</div>
+      <h2>NOT TODAY.</h2>
+      <p class="modal-lead">Your latent gene is stubborn. Drag yourself back to Haven Outpost, patch up, and make them pay for the scars.</p>
+      <div id="deathStats" class="stat-grid"></div>
+      <div class="modal-actions">
+        <button id="btnRetry" class="btn-primary" type="button"><span class="btn-label">RETRY FROM HAVEN</span><svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button id="btnRestartDead" class="btn-ghost" type="button">RESTART FULL RUN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ VICTORY ============ -->
+  <div id="victoryScreen" class="overlay modal hidden" aria-hidden="true">
+    <div class="modal-card victory-card">
+      <div class="eyebrow gold">OUTBREAK STATUS // CONTAINED</div>
+      <h2>OUTBREAK <em>BROKEN</em></h2>
+      <p class="modal-lead">Dr. Aris synthesizes the cure from your blood while the Hive collapses behind you. You didn't just survive the outbreak — you became its apex. <b>Immune. Unbroken. Still human.</b></p>
+      <div id="victoryStats" class="stat-grid"></div>
+      <div id="victoryPowers" class="victory-powers"></div>
+      <div class="modal-actions">
+        <button id="btnContinue" class="btn-ghost" type="button">KEEP EXPLORING</button>
+        <button id="btnVictoryAgain" class="btn-primary" type="button"><span class="btn-label">PLAY AGAIN</span><svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ TOUCH ============ -->
+  <div id="touchUI" class="touch-ui hidden" aria-hidden="true">
+    <div id="lookZone" class="look-zone"></div>
+    <div id="joystick" class="joystick"><div class="joy-ring"></div><div id="joyKnob" class="joy-knob"></div><span>MOVE</span></div>
+    <div class="touch-actions">
+      <button class="tbtn t-small heal" data-taction="heal" type="button">MED<span id="tMed">2</span></button>
+      <button class="tbtn t-small reload" data-taction="reload" type="button">RELOAD</button>
+      <button class="tbtn t-small swap" data-taction="switch" type="button">SWAP</button>
+      <button class="tbtn t-small burst" data-taction="burst" type="button">STRAIN</button>
+      <button class="tbtn t-med melee" data-taction="melee" type="button">SMASH</button>
+      <button class="tbtn t-med sprint" data-taction="sprint" type="button">SPRINT</button>
+      <button class="tbtn t-fire" data-taction="fire" type="button">FIRE</button>
+    </div>
+    <button id="tbtnInteract" class="tbtn t-interact hidden" data-taction="interact" type="button">USE</button>
+    <button id="touchPause" class="touch-pause" type="button" aria-label="Pause">II</button>
+  </div>
+
+  <div id="rotateHint" class="rotate-hint hidden"><span>↻</span> ROTATE TO LANDSCAPE FOR THE BEST VIEW</div>
+
+  <!-- ============ BOOT ============ -->
+  <div id="boot" class="boot">
+    <div class="boot-logo"><span>DEAD</span><b>BITE</b></div>
+    <div class="boot-bar"><i></i></div>
+    <div class="boot-text">PREPARING QUARANTINE DISTRICT...</div>
+  </div>
+
+  <script type="module" src="js/game.js"></script>
+</body>
+</html>
